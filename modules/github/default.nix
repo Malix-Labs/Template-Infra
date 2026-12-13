@@ -19,92 +19,94 @@ let
           default = name;
         };
         description = lib.mkOption {
-          type = lib.types.str;
-          default = "";
+          type = lib.types.nullOr lib.types.str;
+          default = null;
         };
         homepage_url = lib.mkOption {
-          type = lib.types.str;
-          default = "";
+          type = lib.types.nullOr lib.types.str;
+          default = null;
         };
         visibility = lib.mkOption {
-          type = lib.types.enum [
-            "public"
-            "private"
-            "internal"
-          ];
-          default = "public";
+          type = lib.types.nullOr (
+            lib.types.enum [
+              "public"
+              "private"
+              "internal"
+            ]
+          );
+          default = null;
         };
         is_template = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         archived = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         has_issues = lib.mkOption {
-          type = lib.types.bool;
-          default = defaults.has_issues;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         has_discussions = lib.mkOption {
-          type = lib.types.bool;
+          type = lib.types.nullOr lib.types.bool;
           default = defaults.has_discussions;
         };
         has_projects = lib.mkOption {
-          type = lib.types.bool;
-          default = defaults.has_projects;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         has_wiki = lib.mkOption {
-          type = lib.types.bool;
+          type = lib.types.nullOr lib.types.bool;
           default = defaults.has_wiki;
         };
         allow_merge_commit = lib.mkOption {
-          type = lib.types.bool;
-          default = defaults.allow_merge_commit;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         allow_squash_merge = lib.mkOption {
-          type = lib.types.bool;
-          default = defaults.allow_squash_merge;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         allow_rebase_merge = lib.mkOption {
-          type = lib.types.bool;
-          default = defaults.allow_rebase_merge;
+          type = lib.types.nullOr lib.types.bool;
+          default = null;
         };
         allow_auto_merge = lib.mkOption {
-          type = lib.types.bool;
+          type = lib.types.nullOr lib.types.bool;
           default = defaults.allow_auto_merge;
         };
         allow_update_branch = lib.mkOption {
-          type = lib.types.bool;
+          type = lib.types.nullOr lib.types.bool;
           default = defaults.allow_update_branch;
         };
         delete_branch_on_merge = lib.mkOption {
-          type = lib.types.bool;
+          type = lib.types.nullOr lib.types.bool;
           default = defaults.delete_branch_on_merge;
         };
         merge_commit_title = lib.mkOption {
-          type = lib.types.str;
+          type = lib.types.nullOr lib.types.str;
           default = defaults.merge_commit_title;
         };
         merge_commit_message = lib.mkOption {
-          type = lib.types.str;
+          type = lib.types.nullOr lib.types.str;
           default = defaults.merge_commit_message;
         };
         squash_merge_commit_title = lib.mkOption {
-          type = lib.types.str;
-          default = defaults.squash_merge_commit_title;
+          type = lib.types.nullOr lib.types.str;
+          default = null;
         };
         squash_merge_commit_message = lib.mkOption {
-          type = lib.types.str;
-          default = defaults.squash_merge_commit_message;
+          type = lib.types.nullOr lib.types.str;
+          default = null;
         };
         vulnerability_alerts = lib.mkOption {
           type = lib.types.bool;
           default = true;
         };
         topics = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
+          type = lib.types.nullOr (lib.types.listOf lib.types.str);
+          default = null;
         };
         rulesets = {
           enable = lib.mkOption {
@@ -158,31 +160,33 @@ in
     resource = {
       github_repository = lib.mapAttrs' (
         _: repo:
-        lib.nameValuePair (sanitize repo.name) {
-          inherit (repo)
-            name
-            description
-            homepage_url
-            visibility
-            is_template
-            archived
-            has_issues
-            has_discussions
-            has_projects
-            has_wiki
-            allow_merge_commit
-            allow_squash_merge
-            allow_rebase_merge
-            allow_auto_merge
-            allow_update_branch
-            delete_branch_on_merge
-            merge_commit_title
-            merge_commit_message
-            squash_merge_commit_title
-            squash_merge_commit_message
-            topics
-            ;
-        }
+        lib.nameValuePair (sanitize repo.name) (
+          lib.filterAttrs (_: v: v != null) {
+            inherit (repo)
+              name
+              description
+              homepage_url
+              visibility
+              is_template
+              archived
+              has_issues
+              has_discussions
+              has_projects
+              has_wiki
+              allow_merge_commit
+              allow_squash_merge
+              allow_rebase_merge
+              allow_auto_merge
+              allow_update_branch
+              delete_branch_on_merge
+              merge_commit_title
+              merge_commit_message
+              squash_merge_commit_title
+              squash_merge_commit_message
+              topics
+              ;
+          }
+        )
       ) cfg.repos;
 
       github_repository_vulnerability_alerts = lib.mapAttrs' (

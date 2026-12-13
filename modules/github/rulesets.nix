@@ -46,20 +46,13 @@ let
     ++ (if bypassDependabot then [ dependabotActor ] else [ ]);
 
   defaultRepoSettings = {
-    has_issues = true;
     has_discussions = true;
-    has_projects = true;
     has_wiki = false;
-    allow_merge_commit = true;
-    allow_squash_merge = true;
-    allow_rebase_merge = true;
     allow_auto_merge = true;
     allow_update_branch = true;
     delete_branch_on_merge = true;
     merge_commit_title = "PR_TITLE";
     merge_commit_message = "BLANK";
-    squash_merge_commit_title = "COMMIT_OR_PR_TITLE";
-    squash_merge_commit_message = "COMMIT_MESSAGES";
   };
 
   mkSpecs = bypassDependabot: {

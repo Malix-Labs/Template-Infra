@@ -22,6 +22,7 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
+        systems.follows = "template-nix/systems";
       };
     };
   };
@@ -64,7 +65,6 @@
 
       perSystem =
         {
-          config,
           pkgs,
           system,
           ...
@@ -135,7 +135,10 @@
           };
         in
         {
-          templateNix.zizmor.policies."Malix-Labs/*" = "ref-pin";
+          templateNix = {
+            zizmor.policies."Malix-Labs/*" = "ref-pin";
+            devShell.packages = [ tofu ];
+          };
 
           packages = {
             inherit bootstrap;
@@ -166,15 +169,6 @@
                   template-infra-bootstrap example-org/example --bypass-dependabot --dry-run > /dev/null
                   touch $out
                 '';
-          };
-
-          devShells.default = pkgs.mkShell {
-            inputsFrom = [ config.pre-commit.devShell ];
-            packages = [
-              pkgs.gh
-              pkgs.nushell
-              tofu
-            ];
           };
         };
     };
