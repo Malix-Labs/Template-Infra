@@ -111,6 +111,10 @@ let
             type = lib.types.bool;
             default = cfg.defaultRulesets;
           };
+          bypassDependabot = lib.mkOption {
+            type = lib.types.bool;
+            default = cfg.bypassDependabot;
+          };
         };
       };
     };
@@ -126,6 +130,12 @@ in
       type = lib.types.bool;
       default = true;
       description = "Apply the standard 6 Template repository rulesets by default.";
+    };
+
+    bypassDependabot = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Add Dependabot (integration 29110) as a ruleset bypass actor (requires Dependabot enabled on the org/repo).";
     };
 
     repos = lib.mkOption {
@@ -186,6 +196,7 @@ in
             rulesetsLib.toTerranix {
               repoKey = key;
               repoRef = "\${github_repository.${key}.name}";
+              inherit (repo.rulesets) bypassDependabot;
             }
           else
             { }

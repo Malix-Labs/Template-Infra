@@ -24,13 +24,15 @@ def gh-api [endpoint: string, --method: string = "GET", --input-json: string = "
         do { ^gh ...$args } | complete
     }
     if $res.exit_code != 0 {
-        error make {msg: $"gh api ($method) ($endpoint) failed: ($res.stderr | str trim)"}
+        let details = [$res.stderr $res.stdout] | each {|s| $s | str trim } | where {|s| $s != "" } | str join "\n"
+        error make {msg: $"gh api ($method) ($endpoint) failed:\n($details)"}
     }
     $res.stdout | str trim
 }
 
 export def main [
     repo: string # Target GitHub repository in owner/name format
+    --bypass-dependabot # Add Dependabot (integration 29110) as a ruleset bypass actor
     --dry-run # Print planned repo settings and rulesets without calling GitHub API
 ] {
     if not ($repo | str contains "/") {
@@ -38,7 +40,13 @@ export def main [
     }
 
     let settings = open $env.TEMPLATE_INFRA_REPO_SETTINGS
-    let rulesets = open $env.TEMPLATE_INFRA_RULESETS
+    let rulesets = open (
+        if $bypass_dependabot {
+            $env.TEMPLATE_INFRA_RULESETS_DEPENDABOT
+        } else {
+            $env.TEMPLATE_INFRA_RULESETS
+        }
+    )
 
     if $dry_run {
         print (

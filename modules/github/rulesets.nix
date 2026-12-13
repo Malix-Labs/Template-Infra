@@ -1,21 +1,25 @@
 let
-  maintainerAndAdmin = [
-    {
-      actor_id = 2;
-      actor_type = "RepositoryRole";
-      bypass_mode = "always";
-    }
-    {
-      actor_id = 5;
-      actor_type = "RepositoryRole";
-      bypass_mode = "always";
-    }
-    {
-      actor_id = 29110;
-      actor_type = "Integration";
-      bypass_mode = "always";
-    }
-  ];
+  dependabotActor = {
+    actor_id = 29110;
+    actor_type = "Integration";
+    bypass_mode = "always";
+  };
+
+  maintainerAndAdmin =
+    bypassDependabot:
+    [
+      {
+        actor_id = 2;
+        actor_type = "RepositoryRole";
+        bypass_mode = "always";
+      }
+      {
+        actor_id = 5;
+        actor_type = "RepositoryRole";
+        bypass_mode = "always";
+      }
+    ]
+    ++ (if bypassDependabot then [ dependabotActor ] else [ ]);
 
   adminOnly = [
     {
@@ -25,23 +29,21 @@ let
     }
   ];
 
-  productionBypass = [
-    {
-      actor_id = 2;
-      actor_type = "RepositoryRole";
-      bypass_mode = "pull_request";
-    }
-    {
-      actor_id = 5;
-      actor_type = "RepositoryRole";
-      bypass_mode = "always";
-    }
-    {
-      actor_id = 29110;
-      actor_type = "Integration";
-      bypass_mode = "always";
-    }
-  ];
+  productionBypass =
+    bypassDependabot:
+    [
+      {
+        actor_id = 2;
+        actor_type = "RepositoryRole";
+        bypass_mode = "pull_request";
+      }
+      {
+        actor_id = 5;
+        actor_type = "RepositoryRole";
+        bypass_mode = "always";
+      }
+    ]
+    ++ (if bypassDependabot then [ dependabotActor ] else [ ]);
 
   defaultRepoSettings = {
     has_issues = true;
@@ -60,12 +62,12 @@ let
     squash_merge_commit_message = "COMMIT_MESSAGES";
   };
 
-  specs = {
+  mkSpecs = bypassDependabot: {
     archives = {
       name = "Archives";
       target = "branch";
       enforcement = "active";
-      bypass_actors = maintainerAndAdmin;
+      bypass_actors = maintainerAndAdmin bypassDependabot;
       include = [
         "refs/heads/archive/**/*"
         "refs/heads/release/*/archive/**/*"
@@ -80,7 +82,7 @@ let
       name = "Issues";
       target = "branch";
       enforcement = "active";
-      bypass_actors = maintainerAndAdmin;
+      bypass_actors = maintainerAndAdmin bypassDependabot;
       include = [
         "refs/heads/issue/*"
         "refs/heads/release/*/issue/*"
@@ -95,7 +97,7 @@ let
       name = "Production - Constructive";
       target = "branch";
       enforcement = "active";
-      bypass_actors = productionBypass;
+      bypass_actors = productionBypass bypassDependabot;
       include = [
         "~DEFAULT_BRANCH"
         "refs/heads/release/*"
@@ -135,7 +137,7 @@ let
       name = "Semantic Versioning - Constructive";
       target = "tag";
       enforcement = "active";
-      bypass_actors = maintainerAndAdmin;
+      bypass_actors = maintainerAndAdmin bypassDependabot;
       include = [ "refs/tags/v[0-9]*" ];
       exclude = [ ];
       creation = true;
@@ -209,7 +211,11 @@ in
     {
       repoKey,
       repoRef,
+      bypassDependabot ? false,
     }:
+    let
+      specs = mkSpecs bypassDependabot;
+    in
     builtins.listToAttrs (
       map (key: {
         name = "${repoKey}_${key}";
@@ -233,22 +239,29 @@ in
       }) (builtins.attrNames specs)
     );
 
-  toGitHubApi = map (
-    key:
-    let
-      spec = specs.${key};
-    in
+  toGitHubApi =
     {
-      inherit (spec)
-        name
-        target
-        enforcement
-        bypass_actors
-        ;
-      conditions.ref_name = {
-        inherit (spec) include exclude;
-      };
-      rules = toApiRules spec;
-    }
-  ) (builtins.attrNames specs);
+      bypassDependabot ? false,
+    }:
+    let
+      specs = mkSpecs bypassDependabot;
+    in
+    map (
+      key:
+      let
+        spec = specs.${key};
+      in
+      {
+        inherit (spec)
+          name
+          target
+          enforcement
+          bypass_actors
+          ;
+        conditions.ref_name = {
+          inherit (spec) include exclude;
+        };
+        rules = toApiRules spec;
+      }
+    ) (builtins.attrNames specs);
 }

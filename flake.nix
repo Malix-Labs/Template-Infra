@@ -75,7 +75,10 @@
           jsonFormat = pkgs.formats.json { };
 
           repoSettingsJson = jsonFormat.generate "repo-settings.json" rulesetsLib.defaultRepoSettings;
-          rulesetsJson = jsonFormat.generate "rulesets.json" rulesetsLib.toGitHubApi;
+          rulesetsJson = jsonFormat.generate "rulesets.json" (rulesetsLib.toGitHubApi { });
+          rulesetsDependabotJson = jsonFormat.generate "rulesets-dependabot.json" (
+            rulesetsLib.toGitHubApi { bypassDependabot = true; }
+          );
 
           bootstrap = pkgs.writers.writeNuBin "template-infra-bootstrap" {
             makeWrapperArgs = [
@@ -89,6 +92,9 @@
               "--set"
               "TEMPLATE_INFRA_RULESETS"
               (toString rulesetsJson)
+              "--set"
+              "TEMPLATE_INFRA_RULESETS_DEPENDABOT"
+              (toString rulesetsDependabotJson)
             ];
           } (lib.readFile ./scripts/bootstrap.nu);
 
@@ -231,6 +237,7 @@
                 }
                 ''
                   template-infra-bootstrap example-org/example --dry-run > /dev/null
+                  template-infra-bootstrap example-org/example --bypass-dependabot --dry-run > /dev/null
                   touch $out
                 '';
           };
