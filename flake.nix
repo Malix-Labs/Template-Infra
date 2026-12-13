@@ -135,6 +135,7 @@
           };
         in
         {
+
           templateNix = {
             zizmor.policies."Malix-Labs/*" = "ref-pin";
             devShell.packages = [ tofu ];
