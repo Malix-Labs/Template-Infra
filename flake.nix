@@ -102,17 +102,33 @@
             p.integrations_github
           ]);
 
-          exampleConfig = inputs.terranix.lib.terranixConfiguration {
+          exampleFlake = flake-parts.lib.mkFlake { inherit inputs; } {
+            imports = [ flakeModule ];
+            systems = [ system ];
+            perSystem.templateInfra.configurations.example = {
+              modules = [
+                {
+                  templateInfra.github = {
+                    owner = "example-org";
+                    repos.example = {
+                      description = "Example repository";
+                    };
+                  };
+                }
+              ];
+            };
+          };
+
+          encryptionOnlyConfig = inputs.terranix.lib.terranixConfiguration {
             inherit system;
             modules = [
               terranixModules.github
               terranixModules.r2-backend
               {
+                terraform.backend = lib.mkForce { local = { }; };
                 templateInfra.github = {
                   owner = "example-org";
-                  repos.example = {
-                    description = "Example repository";
-                  };
+                  repos.example = { };
                 };
               }
             ];
@@ -218,15 +234,16 @@
           };
 
           checks = {
-            tofu-validate =
-              pkgs.runCommand "template-infra-tofu-validate"
+            tofu-validate = exampleFlake.checks.${system}.example-tofu-validate;
+
+            tofu-encryption-init =
+              pkgs.runCommand "template-infra-tofu-encryption-init"
                 {
                   nativeBuildInputs = [ tofu ];
                 }
                 ''
-                  cp ${exampleConfig} config.tf.json
-                  tofu init -backend=false
-                  tofu validate
+                  cp ${encryptionOnlyConfig} config.tf.json
+                  TF_VAR_state_passphrase="test-passphrase-at-least-16-chars" tofu init -input=false
                   touch $out
                 '';
 

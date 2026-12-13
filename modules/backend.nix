@@ -54,16 +54,16 @@ in
         };
 
         method.aes_gcm.state_aes = {
-          keys = "\${key_provider.pbkdf2.state_key}";
+          keys = "key_provider.pbkdf2.state_key";
         };
 
         state = {
-          method = "\${method.aes_gcm.state_aes}";
+          method = "method.aes_gcm.state_aes";
           enforced = true;
         };
 
         plan = {
-          method = "\${method.aes_gcm.state_aes}";
+          method = "method.aes_gcm.state_aes";
           enforced = true;
         };
       };

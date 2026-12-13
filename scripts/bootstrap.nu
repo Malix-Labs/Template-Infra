@@ -61,7 +61,8 @@ export def main [
     }
 
     gh-api $"repos/($repo)" --method PATCH --input-json ($settings | to json --raw) | ignore
-    print $"Updated repository settings on ($repo)"
+    gh-api $"repos/($repo)/vulnerability-alerts" --method PUT | ignore
+    print $"Updated repository settings and enabled vulnerability alerts on ($repo)"
 
     let existing = gh-api $"repos/($repo)/rulesets" | from json
     for ruleset in $rulesets {
