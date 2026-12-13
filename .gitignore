@@ -6,3 +6,10 @@ result-*
 .direnv/
 .envrc.local
 .pre-commit-config.yaml
+
+# OpenTofu / Terranix
+.terraform/
+.terraform.lock.hcl
+config.tf.json
+*.tfstate
+*.tfstate.*

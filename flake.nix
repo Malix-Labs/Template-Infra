@@ -1,4 +1,6 @@
 {
+  description = "Reusable Terranix + OpenTofu modules and bootstrapper for Malix-Labs/Template principles";
+
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
 
@@ -12,6 +14,15 @@
     git-hooks = {
       url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    terranix = {
+      url = "github:terranix/terranix";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-parts.follows = "flake-parts";
+        systems.follows = "systems";
+      };
     };
   };
 
@@ -27,6 +38,18 @@
 
   outputs =
     inputs@{ flake-parts, ... }:
+    let
+      terranixModules = {
+        github = ./modules/github;
+        r2-backend = ./modules/backend.nix;
+        default = ./modules/github;
+      };
+
+      flakeModule = import ./modules/flake-module.nix {
+        inherit (inputs) terranix;
+        inherit terranixModules;
+      };
+    in
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         inputs.git-hooks.flakeModule
@@ -34,17 +57,75 @@
 
       systems = import inputs.systems;
 
+      flake = {
+        inherit terranixModules;
+        flakeModules.default = flakeModule;
+      };
+
       perSystem =
         {
           config,
           pkgs,
+          system,
           ...
         }:
+        let
+          inherit (pkgs) lib;
+          rulesetsLib = import ./modules/github/rulesets.nix;
+          jsonFormat = pkgs.formats.json { };
+
+          repoSettingsJson = jsonFormat.generate "repo-settings.json" rulesetsLib.defaultRepoSettings;
+          rulesetsJson = jsonFormat.generate "rulesets.json" (rulesetsLib.toGitHubApi { });
+          rulesetsNoCsJson = jsonFormat.generate "rulesets-no-cs.json" (
+            rulesetsLib.toGitHubApi { codeScanning = false; }
+          );
+
+          bootstrap = pkgs.writers.writeNuBin "template-infra-bootstrap" {
+            makeWrapperArgs = [
+              "--prefix"
+              "PATH"
+              ":"
+              (lib.makeBinPath [ pkgs.gh ])
+              "--set"
+              "TEMPLATE_INFRA_REPO_SETTINGS"
+              (toString repoSettingsJson)
+              "--set"
+              "TEMPLATE_INFRA_RULESETS"
+              (toString rulesetsJson)
+              "--set"
+              "TEMPLATE_INFRA_RULESETS_NO_CS"
+              (toString rulesetsNoCsJson)
+            ];
+          } (lib.readFile ./scripts/bootstrap.nu);
+
+          tofu = pkgs.opentofu.withPlugins (p: [
+            p.integrations_github
+          ]);
+
+          exampleConfig = inputs.terranix.lib.terranixConfiguration {
+            inherit system;
+            modules = [
+              terranixModules.github
+              terranixModules.r2-backend
+              {
+                templateInfra.github = {
+                  owner = "example-org";
+                  repos.example = {
+                    description = "Example repository";
+                  };
+                };
+              }
+            ];
+          };
+        in
         {
           pre-commit.settings.hooks = {
             nixfmt.enable = true;
             deadnix.enable = true;
             statix.enable = true;
+            nufmt.enable = true;
+            nu-check.enable = true;
+            nu-lint.enable = true;
             actionlint.enable = true;
             zizmor = {
               enable = true;
@@ -65,6 +146,7 @@
                 "\\.lock$"
                 "^LICENSE\\.md$"
                 "\\.nix$"
+                "\\.nu$"
               ];
             };
             rumdl = {
@@ -130,10 +212,42 @@
             };
           };
 
+          packages = {
+            inherit bootstrap;
+            default = bootstrap;
+          };
+
+          checks = {
+            tofu-validate =
+              pkgs.runCommand "template-infra-tofu-validate"
+                {
+                  nativeBuildInputs = [ tofu ];
+                }
+                ''
+                  cp ${exampleConfig} config.tf.json
+                  tofu init -backend=false
+                  tofu validate
+                  touch $out
+                '';
+
+            bootstrap-dry-run =
+              pkgs.runCommand "template-infra-bootstrap-dry-run"
+                {
+                  nativeBuildInputs = [ bootstrap ];
+                }
+                ''
+                  template-infra-bootstrap example-org/example --dry-run > /dev/null
+                  template-infra-bootstrap example-org/example --no-code-scanning --dry-run > /dev/null
+                  touch $out
+                '';
+          };
+
           devShells.default = pkgs.mkShell {
             inputsFrom = [ config.pre-commit.devShell ];
-            packages = with pkgs; [
-              gh
+            packages = [
+              pkgs.gh
+              pkgs.nushell
+              tofu
             ];
           };
         };
