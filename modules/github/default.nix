@@ -180,11 +180,20 @@ in
             merge_commit_message
             squash_merge_commit_title
             squash_merge_commit_message
-            vulnerability_alerts
             topics
             ;
         }
       ) cfg.repos;
+
+      github_repository_vulnerability_alerts = lib.mapAttrs' (
+        _: repo:
+        let
+          key = sanitize repo.name;
+        in
+        lib.nameValuePair key {
+          repository = "\${github_repository.${key}.name}";
+        }
+      ) (lib.filterAttrs (_: repo: repo.vulnerability_alerts) cfg.repos);
 
       github_repository_ruleset = lib.foldl' (a: b: a // b) { } (
         lib.mapAttrsToList (
