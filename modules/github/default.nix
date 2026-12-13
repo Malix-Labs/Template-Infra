@@ -74,9 +74,29 @@ let
           type = lib.types.bool;
           default = defaults.allow_auto_merge;
         };
+        allow_update_branch = lib.mkOption {
+          type = lib.types.bool;
+          default = defaults.allow_update_branch;
+        };
         delete_branch_on_merge = lib.mkOption {
           type = lib.types.bool;
           default = defaults.delete_branch_on_merge;
+        };
+        merge_commit_title = lib.mkOption {
+          type = lib.types.str;
+          default = defaults.merge_commit_title;
+        };
+        merge_commit_message = lib.mkOption {
+          type = lib.types.str;
+          default = defaults.merge_commit_message;
+        };
+        squash_merge_commit_title = lib.mkOption {
+          type = lib.types.str;
+          default = defaults.squash_merge_commit_title;
+        };
+        squash_merge_commit_message = lib.mkOption {
+          type = lib.types.str;
+          default = defaults.squash_merge_commit_message;
         };
         vulnerability_alerts = lib.mkOption {
           type = lib.types.bool;
@@ -89,11 +109,7 @@ let
         rulesets = {
           enable = lib.mkOption {
             type = lib.types.bool;
-            default = cfg.defaultRulesets.enable;
-          };
-          codeScanning = lib.mkOption {
-            type = lib.types.bool;
-            default = cfg.defaultRulesets.codeScanning;
+            default = cfg.defaultRulesets;
           };
         };
       };
@@ -106,18 +122,10 @@ in
       description = "GitHub user or organization name.";
     };
 
-    defaultRulesets = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Apply the standard 6 Template repository rulesets by default.";
-      };
-
-      codeScanning = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Include the CodeQL code scanning rule in Production - Constructive by default.";
-      };
+    defaultRulesets = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Apply the standard 6 Template repository rulesets by default.";
     };
 
     repos = lib.mkOption {
@@ -156,7 +164,12 @@ in
             allow_squash_merge
             allow_rebase_merge
             allow_auto_merge
+            allow_update_branch
             delete_branch_on_merge
+            merge_commit_title
+            merge_commit_message
+            squash_merge_commit_title
+            squash_merge_commit_message
             vulnerability_alerts
             topics
             ;
@@ -173,7 +186,6 @@ in
             rulesetsLib.toTerranix {
               repoKey = key;
               repoRef = "\${github_repository.${key}.name}";
-              inherit (repo.rulesets) codeScanning;
             }
           else
             { }

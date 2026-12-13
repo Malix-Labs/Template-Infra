@@ -45,14 +45,19 @@ let
 
   defaultRepoSettings = {
     has_issues = true;
-    has_discussions = false;
-    has_projects = false;
+    has_discussions = true;
+    has_projects = true;
     has_wiki = false;
     allow_merge_commit = true;
     allow_squash_merge = true;
     allow_rebase_merge = true;
     allow_auto_merge = true;
+    allow_update_branch = true;
     delete_branch_on_merge = true;
+    merge_commit_title = "PR_TITLE";
+    merge_commit_message = "BLANK";
+    squash_merge_commit_title = "COMMIT_OR_PR_TITLE";
+    squash_merge_commit_message = "COMMIT_MESSAGES";
   };
 
   specs = {
@@ -151,7 +156,7 @@ let
   };
 
   toTerranixRule =
-    codeScanning: spec:
+    spec:
     (if spec.creation or false then { creation = true; } else { })
     // (if spec.update or false then { update = true; } else { })
     // (if spec.deletion or false then { deletion = true; } else { })
@@ -159,7 +164,7 @@ let
     // (if spec.required_signatures or false then { required_signatures = true; } else { })
     // (if spec ? pull_request then { inherit (spec) pull_request; } else { })
     // (
-      if codeScanning && (spec ? code_scanning) then
+      if spec ? code_scanning then
         {
           required_code_scanning.required_code_scanning_tool = [ spec.code_scanning ];
         }
@@ -168,7 +173,7 @@ let
     );
 
   toApiRules =
-    codeScanning: spec:
+    spec:
     (if spec.creation or false then [ { type = "creation"; } ] else [ ])
     ++ (if spec.update or false then [ { type = "update"; } ] else [ ])
     ++ (if spec.deletion or false then [ { type = "deletion"; } ] else [ ])
@@ -186,7 +191,7 @@ let
         [ ]
     )
     ++ (
-      if codeScanning && (spec ? code_scanning) then
+      if spec ? code_scanning then
         [
           {
             type = "code_scanning";
@@ -204,7 +209,6 @@ in
     {
       repoKey,
       repoRef,
-      codeScanning ? true,
     }:
     builtins.listToAttrs (
       map (key: {
@@ -224,31 +228,27 @@ in
             conditions.ref_name = {
               inherit (spec) include exclude;
             };
-            rules = toTerranixRule codeScanning spec;
+            rules = toTerranixRule spec;
           };
       }) (builtins.attrNames specs)
     );
 
-  toGitHubApi =
+  toGitHubApi = map (
+    key:
+    let
+      spec = specs.${key};
+    in
     {
-      codeScanning ? true,
-    }:
-    map (
-      key:
-      let
-        spec = specs.${key};
-      in
-      {
-        inherit (spec)
-          name
-          target
-          enforcement
-          bypass_actors
-          ;
-        conditions.ref_name = {
-          inherit (spec) include exclude;
-        };
-        rules = toApiRules codeScanning spec;
-      }
-    ) (builtins.attrNames specs);
+      inherit (spec)
+        name
+        target
+        enforcement
+        bypass_actors
+        ;
+      conditions.ref_name = {
+        inherit (spec) include exclude;
+      };
+      rules = toApiRules spec;
+    }
+  ) (builtins.attrNames specs);
 }

@@ -31,22 +31,14 @@ def gh-api [endpoint: string, --method: string = "GET", --input-json: string = "
 
 export def main [
     repo: string # Target GitHub repository in owner/name format
-    --no-code-scanning # Omit the CodeQL code scanning rule from Production - Constructive
     --dry-run # Print planned repo settings and rulesets without calling GitHub API
 ] {
     if not ($repo | str contains "/") {
         error make {msg: $"Expected owner/repo format, got: ($repo)"}
     }
 
-    let settings_file = $env.TEMPLATE_INFRA_REPO_SETTINGS
-    let rulesets_file = if $no_code_scanning {
-        $env.TEMPLATE_INFRA_RULESETS_NO_CS
-    } else {
-        $env.TEMPLATE_INFRA_RULESETS
-    }
-
-    let settings = open $settings_file
-    let rulesets = open $rulesets_file
+    let settings = open $env.TEMPLATE_INFRA_REPO_SETTINGS
+    let rulesets = open $env.TEMPLATE_INFRA_RULESETS
 
     if $dry_run {
         print (
