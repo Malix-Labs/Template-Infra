@@ -46,7 +46,7 @@
         default = ./modules/github;
       };
 
-      flakeModule = import ./modules/flake-module.nix {
+      flakeModule = flake-parts.lib.importApply ./modules/flake-module.nix {
         inherit (inputs) terranix;
         inherit terranixModules;
       };
