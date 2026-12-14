@@ -62,7 +62,14 @@ export def main [
 
     gh-api $"repos/($repo)" --method PATCH --input-json ($settings | to json --raw) | ignore
     gh-api $"repos/($repo)/vulnerability-alerts" --method PUT | ignore
-    print $"Updated repository settings and enabled vulnerability alerts on ($repo)"
+    gh-api $"repos/($repo)/actions/permissions/workflow" --method PUT --input-json (
+        {
+            default_workflow_permissions: "read"
+            can_approve_pull_request_reviews: true
+        }
+        | to json --raw
+    ) | ignore
+    print $"Updated repository settings, vulnerability alerts, and workflow permissions on ($repo)"
 
     let existing = gh-api $"repos/($repo)/rulesets" | from json
     for ruleset in $rulesets {

@@ -104,6 +104,10 @@ let
           type = lib.types.bool;
           default = true;
         };
+        can_approve_pull_request_reviews = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+        };
         topics = lib.mkOption {
           type = lib.types.nullOr (lib.types.listOf lib.types.str);
           default = null;
@@ -198,6 +202,18 @@ in
           repository = "\${github_repository.${key}.name}";
         }
       ) (lib.filterAttrs (_: repo: repo.vulnerability_alerts) cfg.repos);
+
+      github_workflow_repository_permissions = lib.mapAttrs' (
+        _: repo:
+        let
+          key = sanitize repo.name;
+        in
+        lib.nameValuePair key {
+          repository = "\${github_repository.${key}.name}";
+          default_workflow_permissions = "read";
+          inherit (repo) can_approve_pull_request_reviews;
+        }
+      ) (lib.filterAttrs (_: repo: repo.can_approve_pull_request_reviews) cfg.repos);
 
       github_repository_ruleset = lib.foldl' (a: b: a // b) { } (
         lib.mapAttrsToList (
