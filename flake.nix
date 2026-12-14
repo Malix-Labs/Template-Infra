@@ -38,7 +38,7 @@
   };
 
   outputs =
-    inputs@{ flake-parts, ... }:
+    inputs@{ flake-parts, template-nix, ... }:
     let
       terranixModules = {
         github = ./modules/github;
@@ -53,8 +53,8 @@
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
-        inputs.template-nix.flakeModules.default
-        inputs.template-nix.flakeModules.nushell
+        template-nix.flakeModules.default
+        template-nix.flakeModules.nushell
       ];
 
       flake = {
