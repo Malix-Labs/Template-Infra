@@ -135,11 +135,7 @@
           };
         in
         {
-
-          templateNix = {
-            zizmor.policies."Malix-Labs/*" = "ref-pin";
-            devShell.packages = [ tofu ];
-          };
+          templateNix.devShell.packages = [ tofu ];
 
           packages = {
             inherit bootstrap;
