@@ -1,11 +1,13 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }:
 let
   cfg = config.templateInfra.github;
   rulesetsLib = import ./rulesets.nix;
+  orgIssuesLib = import ./org-issues.nix;
   defaults = rulesetsLib.defaultRepoSettings;
 
   sanitize = name: lib.replaceStrings [ "." "-" ] [ "_" "_" ] (lib.toLower name);
@@ -188,6 +190,22 @@ let
   orgSettings = lib.filterAttrs (_: v: v != null) org.settings;
   hasOrgWorkflowPerms =
     org.can_approve_pull_request_reviews || org.default_workflow_permissions != null;
+
+  hasOrgIssues = org.issueTypes != [ ] || org.issueFields != [ ];
+
+  orgIssuesSpec = (pkgs.formats.json { }).generate "org-issues-spec.json" {
+    issue_types = org.issueTypes;
+    issue_fields = org.issueFields;
+  };
+
+  syncOrgIssues = pkgs.writers.writeNuBin "template-infra-sync-org-issues" {
+    makeWrapperArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      (lib.makeBinPath [ pkgs.gh ])
+    ];
+  } (lib.readFile ../../scripts/sync-org-issues.nu);
 in
 {
   options.templateInfra.github = {
@@ -323,6 +341,18 @@ in
           default = { };
           description = "Organization-level GitHub Actions secrets.";
         };
+      };
+
+      issueTypes = lib.mkOption {
+        type = lib.types.listOf lib.types.attrs;
+        default = orgIssuesLib.defaultIssueTypes;
+        description = "Organization-level GitHub Issue Types (synced via REST API until integrations/github supports them natively; see Template-Infra#6).";
+      };
+
+      issueFields = lib.mkOption {
+        type = lib.types.listOf lib.types.attrs;
+        default = orgIssuesLib.defaultIssueFields;
+        description = "Organization-level GitHub Issue Fields (synced via REST API until integrations/github supports them natively; see Template-Infra#6).";
       };
     };
 
@@ -493,6 +523,23 @@ in
           }
         )
       ) org.actions.secrets;
+    }
+    // lib.optionalAttrs hasOrgIssues {
+      # REST API workaround until native integrations/github resources exist:
+      # https://github.com/Malix-Labs/Template-Infra/issues/6
+      terraform_data.org_issues = {
+        count = "\${local.is_org ? 1 : 0}";
+        triggers_replace = [
+          cfg.owner
+          (builtins.toJSON {
+            issue_types = org.issueTypes;
+            issue_fields = org.issueFields;
+          })
+        ];
+        provisioner.local-exec = {
+          command = "${syncOrgIssues}/bin/template-infra-sync-org-issues ${lib.escapeShellArg cfg.owner} --spec-file ${orgIssuesSpec}";
+        };
+      };
     };
   };
 }

@@ -71,6 +71,7 @@
         let
           inherit (pkgs) lib;
           rulesetsLib = import ./modules/github/rulesets.nix;
+          orgIssuesLib = import ./modules/github/org-issues.nix;
           jsonFormat = pkgs.formats.json { };
 
           repoSettingsJson = jsonFormat.generate "repo-settings.json" rulesetsLib.defaultRepoSettings;
@@ -78,6 +79,19 @@
           rulesetsDependabotJson = jsonFormat.generate "rulesets-dependabot.json" (
             rulesetsLib.toGitHubApi { bypassDependabot = true; }
           );
+          orgIssuesSpecJson = jsonFormat.generate "org-issues-spec.json" {
+            issue_types = orgIssuesLib.defaultIssueTypes;
+            issue_fields = orgIssuesLib.defaultIssueFields;
+          };
+
+          syncOrgIssues = pkgs.writers.writeNuBin "template-infra-sync-org-issues" {
+            makeWrapperArgs = [
+              "--prefix"
+              "PATH"
+              ":"
+              (lib.makeBinPath [ pkgs.gh ])
+            ];
+          } (lib.readFile ./scripts/sync-org-issues.nu);
 
           bootstrap = pkgs.writers.writeNuBin "template-infra-bootstrap" {
             makeWrapperArgs = [
@@ -188,6 +202,16 @@
                 ''
                   template-infra-bootstrap example-org/example --dry-run > /dev/null
                   template-infra-bootstrap example-org/example --bypass-dependabot --dry-run > /dev/null
+                  touch $out
+                '';
+
+            sync-org-issues-dry-run =
+              pkgs.runCommand "template-infra-sync-org-issues-dry-run"
+                {
+                  nativeBuildInputs = [ syncOrgIssues ];
+                }
+                ''
+                  template-infra-sync-org-issues example-org --spec-file ${orgIssuesSpecJson} --dry-run > /dev/null
                   touch $out
                 '';
           };
