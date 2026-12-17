@@ -104,17 +104,41 @@
           exampleFlake = flake-parts.lib.mkFlake { inherit inputs; } {
             imports = [ flakeModule ];
             systems = [ system ];
-            perSystem.templateInfra.configurations.example = {
-              modules = [
-                {
-                  templateInfra.github = {
-                    owner = "example-org";
-                    repos.example = {
-                      description = "Example repository";
+            perSystem.templateInfra.configurations = {
+              example = {
+                modules = [
+                  {
+                    templateInfra.github = {
+                      owner = "example-org";
+                      repos.example = {
+                        description = "Example repository";
+                      };
                     };
-                  };
-                }
-              ];
+                  }
+                ];
+              };
+
+              example-org-full = {
+                modules = [
+                  {
+                    variable.example_secret = {
+                      type = "string";
+                      sensitive = true;
+                    };
+                    templateInfra.github = {
+                      owner = "example-org";
+                      organization = {
+                        settings.billing_email = "billing@example.com";
+                        actions = {
+                          variables.EXAMPLE_VAR.value = "hello";
+                          secrets.EXAMPLE_SECRET.value = "\${var.example_secret}";
+                        };
+                      };
+                      repos.example = { };
+                    };
+                  }
+                ];
+              };
             };
           };
 
@@ -143,6 +167,7 @@
 
           checks = {
             tofu-validate = exampleFlake.checks.${system}.example-tofu-validate;
+            tofu-validate-org = exampleFlake.checks.${system}.example-org-full-tofu-validate;
 
             tofu-encryption-init =
               pkgs.runCommand "template-infra-tofu-encryption-init"

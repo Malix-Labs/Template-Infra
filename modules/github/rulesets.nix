@@ -205,6 +205,7 @@ in
       repoKey,
       repoRef,
       bypassDependabot ? false,
+      countExpr ? null,
     }:
     let
       specs = mkSpecs bypassDependabot;
@@ -216,7 +217,8 @@ in
           let
             spec = specs.${key};
           in
-          {
+          (if countExpr != null then { count = countExpr; } else { })
+          // {
             inherit (spec)
               name
               target
@@ -226,6 +228,43 @@ in
             repository = repoRef;
             conditions.ref_name = {
               inherit (spec) include exclude;
+            };
+            rules = toTerranixRule spec;
+          };
+      }) (builtins.attrNames specs)
+    );
+
+  toOrgTerranix =
+    {
+      bypassDependabot ? false,
+      countExpr ? null,
+    }:
+    let
+      specs = mkSpecs bypassDependabot;
+    in
+    builtins.listToAttrs (
+      map (key: {
+        name = "org_${key}";
+        value =
+          let
+            spec = specs.${key};
+          in
+          (if countExpr != null then { count = countExpr; } else { })
+          // {
+            inherit (spec)
+              name
+              target
+              enforcement
+              bypass_actors
+              ;
+            conditions = {
+              ref_name = {
+                inherit (spec) include exclude;
+              };
+              repository_name = {
+                include = [ "~ALL" ];
+                exclude = [ ];
+              };
             };
             rules = toTerranixRule spec;
           };

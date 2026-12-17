@@ -23,6 +23,13 @@ Import `Template-Infra` in your own infrastructure flake to manage repositories 
 				{
 					templateInfra.github = {
 						owner = "my-org";
+						# Organization-level resources (workflow permissions, org settings,
+						# paid-org rulesets, org Actions variables/secrets) are auto-detected
+						# from `owner` via the GitHub API.
+						organization = {
+							settings.billing_email = "billing@example.com";
+							actions.variables.EXAMPLE_VAR.value = "hello";
+						};
 						repos = {
 							my-repo.description = "Managed by Template-Infra";
 							my-fork.rulesets.enable = false;
