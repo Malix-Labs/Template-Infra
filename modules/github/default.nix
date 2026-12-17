@@ -374,8 +374,6 @@ in
     };
 
     data = {
-      # Workaround until data.github_user exposes `type` directly:
-      # https://github.com/Malix-Labs/Template-Infra/issues/5
       github_user.owner = {
         username = cfg.owner;
       };
@@ -389,10 +387,7 @@ in
 
     locals = {
       is_org =
-        if org.enable != null then
-          org.enable
-        else
-          "\${startswith(data.github_user.owner.node_id, \"O_\") || startswith(try(base64decode(data.github_user.owner.node_id), \"\"), \"012:Organization\")}";
+        if org.enable != null then org.enable else "\${data.github_user.owner.type == \"Organization\"}";
 
       is_paid_org = "\${local.is_org ? try(data.github_organization.this[0].plan, \"free\") != \"free\" : false}";
 
